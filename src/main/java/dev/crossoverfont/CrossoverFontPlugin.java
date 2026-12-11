@@ -19,16 +19,9 @@ import java.util.UUID;
 
 public final class CrossoverFontPlugin extends JavaPlugin implements Listener {
 
-    private static final String[] FONTS = {
-        "Vanilla",
-        "Ranked",
-        "Royal",
-        "Inferno",
-        "Frostbite",
-        "Runic",
-        "Cyber",
-        "Gothic"
-    };
+    private static final FontStyle[] FONTS = FontStyle.values();
+
+    private static final String PREVIEW = "Diamond Sword 123";
 
     @Override
     public void onEnable() {
@@ -69,27 +62,38 @@ public final class CrossoverFontPlugin extends JavaPlugin implements Listener {
 
         holder.setInventory(inventory);
 
-        UUID uuid = player.getUniqueId();
-        String selected = getConfig().getString(
-            "players." + uuid,
-            "Vanilla"
-        );
+        FontStyle selected = getSelectedFont(player);
 
         for (int i = 0; i < FONTS.length; i++) {
-            String font = FONTS[i];
+            FontStyle font = FONTS[i];
 
-            Material material = font.equals(selected)
-                ? Material.LIME_DYE
-                : Material.PAPER;
+            boolean isSelected = font == selected;
 
-            ItemStack item = new ItemStack(material);
+            ItemStack item = new ItemStack(
+                isSelected ? Material.LIME_DYE : Material.PAPER
+            );
+
             ItemMeta meta = item.getItemMeta();
 
             if (meta != null) {
-                meta.setDisplayName(
-                    (font.equals(selected) ? "§a✓ " : "§d")
-                        + font
+                String preview = FontTextTransformer.transform(
+                    PREVIEW,
+                    font
                 );
+
+                meta.setDisplayName(
+                    (isSelected ? "§a✓ " : "§d")
+                        + font.getDisplayName()
+                );
+
+                meta.setLore(java.util.List.of(
+                    "§7Preview:",
+                    "§f" + preview,
+                    "",
+                    isSelected
+                        ? "§aCurrently selected"
+                        : "§eClick to select"
+                ));
 
                 item.setItemMeta(meta);
             }
@@ -98,6 +102,15 @@ public final class CrossoverFontPlugin extends JavaPlugin implements Listener {
         }
 
         player.openInventory(inventory);
+    }
+
+    private FontStyle getSelectedFont(Player player) {
+        String name = getConfig().getString(
+            "players." + player.getUniqueId(),
+            "Vanilla"
+        );
+
+        return FontStyle.fromName(name);
     }
 
     @EventHandler
@@ -119,17 +132,20 @@ public final class CrossoverFontPlugin extends JavaPlugin implements Listener {
             return;
         }
 
-        String selectedFont = FONTS[slot - 10];
+        FontStyle selectedFont = FONTS[slot - 10];
+
+        UUID uuid = player.getUniqueId();
 
         getConfig().set(
-            "players." + player.getUniqueId(),
-            selectedFont
+            "players." + uuid,
+            selectedFont.getDisplayName()
         );
 
         saveConfig();
 
         player.sendMessage(
-            "§dCrossover Font §8» §fSelected: §d" + selectedFont
+            "§dCrossover Font §8» §fSelected: §d"
+                + selectedFont.getDisplayName()
         );
 
         player.closeInventory();
