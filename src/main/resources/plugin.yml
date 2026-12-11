@@ -5,8 +5,6 @@ main: dev.crossoverfont.CrossoverFontPlugin
 api-version: '1.21.11'
 author: Crossover
 description: Custom per-player font selector
-depend:
-  - packetevents
 commands:
   font:
     description: Open the Crossover Font menu
