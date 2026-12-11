@@ -1,0 +1,11 @@
+
+name: CrossoverFont
+version: 1.0.0
+main: dev.crossoverfont.CrossoverFontPlugin
+api-version: '1.21.11'
+author: Crossover
+description: Custom per-player weapon font selector
+commands:
+  font:
+    description: Open the Crossover Font menu
+    usage: /font
