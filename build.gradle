@@ -1,6 +1,6 @@
-
 plugins {
     id 'java'
+    id 'com.gradleup.shadow' version '9.6.1'
 }
 
 group = 'dev.crossoverfont'
@@ -15,13 +15,14 @@ repositories {
     }
 
     maven {
+        name = 'codemc'
         url = 'https://repo.codemc.io/repository/maven-releases/'
     }
 }
 
 dependencies {
     compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
-    compileOnly 'com.github.retrooper:packetevents-spigot:2.15.0'
+    implementation 'com.github.retrooper:packetevents-spigot:2.15.0'
 }
 
 java {
@@ -33,4 +34,23 @@ java {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 21
+}
+
+tasks.named('jar') {
+    enabled = false
+}
+
+tasks.named('shadowJar') {
+    archiveClassifier = ''
+
+    relocate 'com.github.retrooper.packetevents', 'dev.crossoverfont.libs.packetevents.api'
+    relocate 'io.github.retrooper.packetevents', 'dev.crossoverfont.libs.packetevents.impl'
+
+    dependencies {
+        exclude(dependency('net.kyori:.*:.*'))
+    }
+}
+
+tasks.named('build') {
+    dependsOn tasks.named('shadowJar')
 }
