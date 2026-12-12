@@ -1,11 +1,11 @@
 
 package dev.crossoverfont;
 
-import com.github.retrooper.packetevents.protocol.component.ComponentType;
 import com.github.retrooper.packetevents.protocol.component.ComponentTypes;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.format.TextDecoration;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,92 +22,94 @@ public final class ItemFontTransformer {
             return false;
         }
 
-        // Get the Minecraft item identifier.
-        String itemId = item.getType().getName().toString();
+        String itemPath = getItemPath(item);
+        if (!isSupported(itemPath)) {
+            return false;
+        }
 
-        // Only transform supported item categories.
-        if (!isSupported(itemId)) return false;
+        Optional<Component> customName =
+            item.getComponent(ComponentTypes.CUSTOM_NAME);
 
-        boolean hasCustomName =
-            item.hasComponent(ComponentTypes.CUSTOM_NAME);
-
-        boolean hasItemName =
-            item.hasComponent(ComponentTypes.ITEM_NAME);
-
-        boolean changed = false;
-
-        if (hasCustomName) {
-            changed |= transformName(
-                item, ComponentTypes.CUSTOM_NAME, style
+        if (customName.isPresent()) {
+            return setTransformedName(
+                item,
+                ComponentTypes.CUSTOM_NAME,
+                customName.get(),
+                style
             );
         }
 
-        if (hasItemName) {
-            changed |= transformName(
-                item, ComponentTypes.ITEM_NAME, style
-            );
+        Optional<Component> itemName =
+            item.getComponent(ComponentTypes.ITEM_NAME);
+
+        Component sourceName = itemName
+            .filter(name -> name instanceof TextComponent)
+            .orElseGet(() -> Component.text(toDisplayName(itemPath)));
+
+        Component transformed = transform(sourceName, style)
+            .decoration(TextDecoration.ITALIC, false);
+
+        Component currentName = itemName.orElse(null);
+
+        if (transformed.equals(currentName)) {
+            return false;
         }
 
-        // Generate a name for ordinary vanilla items.
-        if (!hasCustomName && !hasItemName) {
-            String defaultName = toDisplayName(itemId);
-
-            String transformed =
-                FontTextTransformer.transform(defaultName, style);
-
-            Component name = Component.text(transformed);
-
-            if (style == FontStyle.CYBER) {
-                name = Component.text(">> " + transformed + " <<");
-            }
-
-            item.setComponent(ComponentTypes.ITEM_NAME, name);
-            changed = true;
-        }
-
-        return changed;
+        item.setComponent(ComponentTypes.ITEM_NAME, transformed);
+        return true;
     }
 
-    // Check the eight supported item categories.
-    private static boolean isSupported(String itemId) {
-        if (itemId == null) return false;
+    private static boolean setTransformedName(
+        ItemStack item,
+        com.github.retrooper.packetevents.protocol.component.ComponentType<Component> type,
+        Component original,
+        FontStyle style
+    ) {
+        Component transformed = transform(original, style);
 
-        String path = itemId.toLowerCase(Locale.ROOT);
-
-        int namespace = path.indexOf(':');
-
-        if (namespace >= 0) {
-            path = path.substring(namespace + 1);
+        if (transformed.equals(original)) {
+            return false;
         }
 
-        return path.endsWith("_sword")
-            || path.endsWith("_axe")
-            || path.endsWith("_pickaxe")
-            || path.endsWith("_spear")
-            || path.equals("mace")
-            || path.equals("trident")
-            || path.equals("bow")
-            || path.equals("crossbow");
+        item.setComponent(type, transformed);
+        return true;
     }
 
-    // Convert identifiers into readable names.
-    private static String toDisplayName(String itemId) {
-        String path = itemId;
+    private static String getItemPath(ItemStack item) {
+        String registryName = item.getType()
+            .getName()
+            .toString()
+            .toLowerCase(Locale.ROOT);
 
-        int namespace = path.indexOf(':');
+        int namespaceSeparator = registryName.indexOf(':');
 
-        if (namespace >= 0) {
-            path = path.substring(namespace + 1);
-        }
+        return namespaceSeparator >= 0
+            ? registryName.substring(namespaceSeparator + 1)
+            : registryName;
+    }
 
-        String[] words = path.replace('_', ' ').split(" ");
+    private static boolean isSupported(String itemPath) {
+        return itemPath.equals("bow")
+            || itemPath.equals("crossbow")
+            || itemPath.equals("mace")
+            || itemPath.equals("trident")
+            || itemPath.endsWith("_sword")
+            || itemPath.endsWith("_axe")
+            || itemPath.endsWith("_pickaxe")
+            || itemPath.endsWith("_spear")
+            || itemPath.endsWith("_trident")
+            || itemPath.endsWith("_bow")
+            || itemPath.endsWith("_crossbow");
+    }
 
+    private static String toDisplayName(String itemPath) {
+        String[] words = itemPath.replace('_', ' ').split(" ");
         StringBuilder result = new StringBuilder();
 
         for (String word : words) {
             if (word.isEmpty()) continue;
 
-            if (result.length() > 0) {
+            if (!result.isEmpty()) {
                 result.append(' ');
             }
 
@@ -121,30 +123,7 @@ public final class ItemFontTransformer {
         return result.toString();
     }
 
-    private static boolean transformName(
-        ItemStack item,
-        ComponentType<Component> type,
-        FontStyle style
-    ) {
-        Optional<Component> current = item.getComponent(type);
-
-        if (current.isEmpty()) return false;
-
-        Component original = current.get();
-
-        Component transformed = transform(original, style);
-
-        if (transformed.equals(original)) return false;
-
-        item.setComponent(type, transformed);
-
-        return true;
-    }
-
-    static Component transform(
-        Component component,
-        FontStyle style
-    ) {
+    static Component transform(Component component, FontStyle style) {
         Component mapped = mapComponent(component, style);
 
         if (style != FontStyle.CYBER || mapped.equals(component)) {
@@ -152,13 +131,9 @@ public final class ItemFontTransformer {
         }
 
         return Component.empty()
-            .append(
-                Component.text(">> ").style(component.style())
-            )
+            .append(Component.text(">> ").style(component.style()))
             .append(mapped)
-            .append(
-                Component.text(" <<").style(component.style())
-            );
+            .append(Component.text(" <<").style(component.style()));
     }
 
     private static Component mapComponent(
@@ -169,7 +144,6 @@ public final class ItemFontTransformer {
 
         if (result instanceof TextComponent text) {
             String content = text.content();
-
             String mapped = mapText(content, style);
 
             if (!content.equals(mapped)) {
@@ -193,12 +167,8 @@ public final class ItemFontTransformer {
         return result;
     }
 
-    private static String mapText(
-        String content,
-        FontStyle style
-    ) {
-        String mapped =
-            FontTextTransformer.transform(content, style);
+    private static String mapText(String content, FontStyle style) {
+        String mapped = FontTextTransformer.transform(content, style);
 
         if (style == FontStyle.CYBER && !content.isEmpty()) {
             return mapped.substring(3, mapped.length() - 3);
