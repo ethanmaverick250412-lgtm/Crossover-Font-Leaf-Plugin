@@ -22,7 +22,11 @@ repositories {
 
 dependencies {
     compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
+
     implementation 'com.github.retrooper:packetevents-spigot:2.15.0'
+
+    // Paper doesn't ship this one, but PacketEvents needs it.
+    implementation 'net.kyori:adventure-nbt:4.26.1'
 }
 
 java {
@@ -46,8 +50,12 @@ tasks.named('shadowJar') {
     relocate 'com.github.retrooper.packetevents', 'dev.crossoverfont.libs.packetevents.api'
     relocate 'io.github.retrooper.packetevents', 'dev.crossoverfont.libs.packetevents.impl'
 
+    // Paper already provides these, so only adventure-nbt gets bundled.
     dependencies {
-        exclude(dependency('net.kyori:.*:.*'))
+        exclude(dependency('net.kyori:adventure-api:.*'))
+        exclude(dependency('net.kyori:adventure-key:.*'))
+        exclude(dependency('net.kyori:examination-api:.*'))
+        exclude(dependency('net.kyori:examination-string:.*'))
     }
 }
 
