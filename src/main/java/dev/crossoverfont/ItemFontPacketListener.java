@@ -1,3 +1,4 @@
+
 package dev.crossoverfont;
 
 import com.github.retrooper.packetevents.event.PacketListenerAbstract;
@@ -22,6 +23,8 @@ public final class ItemFontPacketListener extends PacketListenerAbstract {
 
     private final CrossoverFontPlugin plugin;
     private final AtomicBoolean warned = new AtomicBoolean();
+    private final AtomicBoolean loggedStyledPacket = new AtomicBoolean();
+    private final AtomicBoolean loggedTransformedPacket = new AtomicBoolean();
 
     public ItemFontPacketListener(CrossoverFontPlugin plugin) {
         super(PacketListenerPriority.NORMAL);
@@ -48,8 +51,15 @@ public final class ItemFontPacketListener extends PacketListenerAbstract {
 
         FontStyle style = plugin.getFont(uuid);
 
-        if (style == FontStyle.VANILLA || plugin.isTransformSuppressed(uuid)) {
+        if (style == FontStyle.VANILLA
+                || plugin.isTransformSuppressed(uuid)) {
             return;
+        }
+
+        if (loggedStyledPacket.compareAndSet(false, true)) {
+            plugin.getLogger().info(
+                "Packet listener is receiving inventory updates for selected font styles."
+            );
         }
 
         try {
@@ -69,6 +79,13 @@ public final class ItemFontPacketListener extends PacketListenerAbstract {
 
             if (changed) {
                 event.markForReEncode(true);
+
+                if (loggedTransformedPacket.compareAndSet(false, true)) {
+                    plugin.getLogger().info(
+                        "Successfully transformed an outgoing item-name component (style: "
+                            + style.getDisplayName() + ")."
+                    );
+                }
             }
         } catch (Exception ex) {
             if (warned.compareAndSet(false, true)) {
@@ -82,8 +99,13 @@ public final class ItemFontPacketListener extends PacketListenerAbstract {
         }
     }
 
-    private boolean handleSetSlot(PacketSendEvent event, FontStyle style) {
-        WrapperPlayServerSetSlot packet = new WrapperPlayServerSetSlot(event);
+    private boolean handleSetSlot(
+        PacketSendEvent event,
+        FontStyle style
+    ) {
+        WrapperPlayServerSetSlot packet =
+            new WrapperPlayServerSetSlot(event);
+
         ItemStack item = packet.getItem();
 
         if (!ItemFontTransformer.apply(item, style)) return false;
@@ -92,8 +114,12 @@ public final class ItemFontPacketListener extends PacketListenerAbstract {
         return true;
     }
 
-    private boolean handleWindowItems(PacketSendEvent event, FontStyle style) {
-        WrapperPlayServerWindowItems packet = new WrapperPlayServerWindowItems(event);
+    private boolean handleWindowItems(
+        PacketSendEvent event,
+        FontStyle style
+    ) {
+        WrapperPlayServerWindowItems packet =
+            new WrapperPlayServerWindowItems(event);
 
         boolean changed = false;
 
@@ -115,8 +141,13 @@ public final class ItemFontPacketListener extends PacketListenerAbstract {
         return changed;
     }
 
-    private boolean handleCursorItem(PacketSendEvent event, FontStyle style) {
-        WrapperPlayServerSetCursorItem packet = new WrapperPlayServerSetCursorItem(event);
+    private boolean handleCursorItem(
+        PacketSendEvent event,
+        FontStyle style
+    ) {
+        WrapperPlayServerSetCursorItem packet =
+            new WrapperPlayServerSetCursorItem(event);
+
         ItemStack item = packet.getStack();
 
         if (!ItemFontTransformer.apply(item, style)) return false;
@@ -125,9 +156,13 @@ public final class ItemFontPacketListener extends PacketListenerAbstract {
         return true;
     }
 
-    private boolean handlePlayerInventory(PacketSendEvent event, FontStyle style) {
+    private boolean handlePlayerInventory(
+        PacketSendEvent event,
+        FontStyle style
+    ) {
         WrapperPlayServerSetPlayerInventory packet =
             new WrapperPlayServerSetPlayerInventory(event);
+
         ItemStack item = packet.getStack();
 
         if (!ItemFontTransformer.apply(item, style)) return false;
@@ -136,8 +171,12 @@ public final class ItemFontPacketListener extends PacketListenerAbstract {
         return true;
     }
 
-    private boolean handleMerchantOffers(PacketSendEvent event, FontStyle style) {
-        WrapperPlayServerMerchantOffers packet = new WrapperPlayServerMerchantOffers(event);
+    private boolean handleMerchantOffers(
+        PacketSendEvent event,
+        FontStyle style
+    ) {
+        WrapperPlayServerMerchantOffers packet =
+            new WrapperPlayServerMerchantOffers(event);
 
         boolean changed = false;
 
