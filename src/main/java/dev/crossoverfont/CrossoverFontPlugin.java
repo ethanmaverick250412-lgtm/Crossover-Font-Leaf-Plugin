@@ -1,3 +1,4 @@
+
 package dev.crossoverfont;
 
 import com.github.retrooper.packetevents.PacketEvents;
@@ -133,38 +134,89 @@ public final class CrossoverFontPlugin extends JavaPlugin implements Listener {
 
     private void openFontMenu(Player player) {
         FontMenuHolder holder = new FontMenuHolder();
-
-        Inventory inventory = Bukkit.createInventory(holder, 27, "§8Crossover Font");
+        Inventory inventory = Bukkit.createInventory(holder, 45, "§0✦ §5Crossover Font §0✦");
         holder.setInventory(inventory);
 
+        // Subtle frame: dark glass with a few purple accents.
+        ItemStack frame = menuItem(Material.BLACK_STAINED_GLASS_PANE, "§0 ", java.util.List.of());
+        ItemStack accent = menuItem(Material.PURPLE_STAINED_GLASS_PANE, "§5 ", java.util.List.of());
+
+        for (int slot = 0; slot < 45; slot++) {
+            if (slot < 9 || slot >= 36 || slot % 9 == 0 || slot % 9 == 8) {
+                inventory.setItem(slot, frame);
+            }
+        }
+
+        for (int slot : new int[]{4, 13, 31, 40}) {
+            inventory.setItem(slot, accent);
+        }
+
         FontStyle selected = getFont(player.getUniqueId());
+
+        inventory.setItem(4, menuItem(
+            Material.NETHER_STAR,
+            "§d§lCROSSOVER FONT",
+            java.util.List.of(
+                "§7Choose the name style shown on your items.",
+                "§8Cosmetic only • No gameplay changes"
+            )
+        ));
+
+        int[] slots = {10, 11, 12, 14, 15, 16, 22, 24};
 
         for (int i = 0; i < FONTS.length; i++) {
             FontStyle font = FONTS[i];
             boolean isSelected = font == selected;
+            String preview = FontTextTransformer.transform(PREVIEW, font);
 
-            ItemStack item = new ItemStack(isSelected ? Material.LIME_DYE : Material.PAPER);
-            ItemMeta meta = item.getItemMeta();
-
-            if (meta != null) {
-                String preview = FontTextTransformer.transform(PREVIEW, font);
-
-                meta.setDisplayName(
-                    (isSelected ? "§a✓ " : "§d") + font.getDisplayName()
-                );
-
-                meta.setLore(java.util.List.of(
-                    "§7Preview:",
+            ItemStack item = menuItem(
+                iconFor(font),
+                (isSelected ? "§d§l✓ " : "§f§l") + font.getDisplayName(),
+                java.util.List.of(
+                    "§8STYLE PREVIEW",
                     "§f" + preview,
                     "",
-                    isSelected ? "§aCurrently selected" : "§eClick to select"
-                ));
+                    isSelected
+                        ? "§d§lSELECTED"
+                        : "§7Click to apply this style"
+                )
+            );
 
-                item.setItemMeta(meta);
+            if (isSelected) {
+                ItemMeta meta = item.getItemMeta();
+
+                if (meta != null) {
+                    meta.addEnchant(
+                        org.bukkit.enchantments.Enchantment.UNBREAKING,
+                        1,
+                        true
+                    );
+                    meta.addItemFlags(
+                        org.bukkit.inventory.ItemFlag.HIDE_ENCHANTS
+                    );
+                    item.setItemMeta(meta);
+                }
             }
 
-            inventory.setItem(10 + i, item);
+            inventory.setItem(slots[i], item);
+            holder.fontSlots.put(slots[i], font);
         }
+
+        inventory.setItem(31, menuItem(
+            Material.WRITABLE_BOOK,
+            "§d§lYOUR CURRENT STYLE",
+            java.util.List.of(
+                "§7Selected: §f" + selected.getDisplayName(),
+                "§7Preview: §f" +
+                    FontTextTransformer.transform(PREVIEW, selected)
+            )
+        ));
+
+        inventory.setItem(40, menuItem(
+            Material.BARRIER,
+            "§cClose",
+            java.util.List.of("§7Close this menu")
+        ));
 
         player.openInventory(inventory);
     }
@@ -179,17 +231,30 @@ public final class CrossoverFontPlugin extends JavaPlugin implements Listener {
         if (event.getClickedInventory() != event.getInventory()) return;
 
         int slot = event.getRawSlot();
-        if (slot < 10 || slot >= 10 + FONTS.length) return;
 
-        FontStyle selectedFont = FONTS[slot - 10];
+        if (slot == 40) {
+            player.closeInventory();
+            return;
+        }
+
+        FontStyle selectedFont =
+            ((FontMenuHolder) event.getInventory().getHolder())
+                .fontSlots.get(slot);
+
+        if (selectedFont == null) return;
+
         UUID uuid = player.getUniqueId();
 
         fonts.put(uuid, selectedFont);
-        getConfig().set("players." + uuid, selectedFont.getDisplayName());
+        getConfig().set(
+            "players." + uuid,
+            selectedFont.getDisplayName()
+        );
         saveConfig();
 
         player.sendMessage(
-            "§dCrossover Font §8» §fSelected: §d" + selectedFont.getDisplayName()
+            "§dCrossover Font §8» §fSelected: §d" +
+                selectedFont.getDisplayName()
         );
 
         player.closeInventory();
@@ -251,7 +316,40 @@ public final class CrossoverFontPlugin extends JavaPlugin implements Listener {
         });
     }
 
+    private ItemStack menuItem(
+        Material material,
+        String name,
+        java.util.List<String> lore
+    ) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+
+        if (meta != null) {
+            meta.setDisplayName(name);
+            meta.setLore(lore);
+            item.setItemMeta(meta);
+        }
+
+        return item;
+    }
+
+    private Material iconFor(FontStyle font) {
+        return switch (font) {
+            case VANILLA -> Material.NAME_TAG;
+            case RANKED -> Material.GOLDEN_SWORD;
+            case ROYAL -> Material.GOLD_INGOT;
+            case INFERNO -> Material.BLAZE_POWDER;
+            case FROSTBITE -> Material.PACKED_ICE;
+            case RUNIC -> Material.AMETHYST_SHARD;
+            case CYBER -> Material.REDSTONE;
+            case GOTHIC -> Material.WITHER_SKELETON_SKULL;
+        };
+    }
+
     private static class FontMenuHolder implements InventoryHolder {
+
+        private final Map<Integer, FontStyle> fontSlots =
+            new ConcurrentHashMap<>();
 
         private Inventory inventory;
 
